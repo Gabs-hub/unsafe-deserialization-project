@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Redirect</title>
+<script>
+    const token = localStorage.getItem('userToken');
+    if(token) {
+        window.location.href = 'panel.html';
+    } else {
+        window.location.href = 'login.html';
+    }
+</script>
+</head>
+<body>
+<p>Redirecting...</p>
+</body>
+</html>

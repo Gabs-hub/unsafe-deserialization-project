@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard - System</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+    <div class="logo">SYSTEM</div>
+    <button id="logout">Logout</button>
+</header>
+
+<main>
+    <section class="stats">
+        <div class="card gradient1">
+            <h3>Total Users</h3>
+            <p id="totalUsers">0</p>
+        </div>
+        <div class="card gradient2">
+            <h3>Admins</h3>
+            <p id="totalAdmins">0</p>
+        </div>
+        <div class="card gradient3">
+            <h3>Users</h3>
+            <p id="totalNormal">0</p>
+        </div>
+    </section>
+
+    <section class="user-management">
+        <h2>User Management</h2>
+        <button id="openCreateModal">+ New User</button>
+        <table id="userTable">
+            <thead>
+                <tr>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </section>
+</main>
+
+<div class="modal" id="userModal">
+    <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2 id="modalTitle">Create User</h2>
+        <form id="userForm">
+            <input type="hidden" id="userId">
+            <input type="text" id="modalUsername" placeholder="Username" required>
+            <input type="password" id="modalPassword" placeholder="Password" required>
+            <select id="modalRole">
+                <option value="USER">USER</option>
+                <option value="ADMIN">ADMIN</option>
+            </select>
+            <button type="submit">Save</button>
+        </form>
+    </div>
+</div>
+
+<script>
+const token = localStorage.getItem('userToken');
+if(!token) window.location.href = 'login.html';
+
+document.getElementById('logout').addEventListener('click', ()=>{
+    localStorage.removeItem('userToken');
+    window.location.href = 'login.html';
+});
+
+const modal = document.getElementById('userModal');
+const modalTitle = document.getElementById('modalTitle');
+const form = document.getElementById('userForm');
+const openCreate = document.getElementById('openCreateModal');
+const closeBtn = document.querySelector('.close');
+
+openCreate.onclick = () => {
+    modalTitle.textContent = "Create User";
+    document.getElementById('userId').value = '';
+    document.getElementById('modalUsername').value = '';
+    document.getElementById('modalPassword').value = '';
+    document.getElementById('modalRole').value = 'USER';
+    modal.style.display = 'flex';
+};
+
+closeBtn.onclick = () => { modal.style.display = 'none'; };
+window.onclick = (e) => { if(e.target == modal) modal.style.display = 'none'; };
+
+async function loadUsers(){
+    const res = await fetch('/users', { headers: {'X-User-Token': token} });
+    if(res.ok){
+        const users = await res.json();
+        const tbody = document.querySelector('#userTable tbody');
+        tbody.innerHTML = '';
+        let totalAdmins=0, totalUsers=0;
+        users.forEach(u=>{
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${u.username}</td>
+                            <td>${u.role}</td>
+                            <td>
+                                <button onclick="editUser('${u.id}','${u.username}','${u.password}','${u.role}')">Edit</button>
+                                <button onclick="deleteUser('${u.id}')">Delete</button>
+                            </td>`;
+            tbody.appendChild(tr);
+            if(u.role === 'ADMIN') totalAdmins++;
+            else totalUsers++;
+        });
+        document.getElementById('totalUsers').textContent = users.length;
+        document.getElementById('totalAdmins').textContent = totalAdmins;
+        document.getElementById('totalNormal').textContent = totalUsers;
+    } else {
+        alert('Failed to load users');
+        if(res.status===403) window.location.href='login.html';
+    }
+}
+
+form.addEventListener('submit', async (e)=>{
+    e.preventDefault();
+    const id = document.getElementById('userId').value;
+    const username = document.getElementById('modalUsername').value;
+    const password = document.getElementById('modalPassword').value;
+    const role = document.getElementById('modalRole').value;
+
+    const method = id ? 'PUT' : 'POST';
+    const url = id ? `/users/${id}` : '/users';
+
+    const res = await fetch(url,{
+        method,
+        headers: {'Content-Type':'application/json','X-User-Token':token},
+        body: JSON.stringify({username,password,role})
+    });
+    if(res.ok){
+        modal.style.display='none';
+        loadUsers();
+    } else alert('Failed to save user');
+});
+
+function editUser(id, username, password, role){
+    modalTitle.textContent = 'Edit User';
+    modal.style.display = 'flex';
+    document.getElementById('userId').value=id;
+    document.getElementById('modalUsername').value=username;
+    document.getElementById('modalPassword').value=password;
+    document.getElementById('modalRole').value=role;
+}
+
+function deleteUser(id){
+    if(!confirm('Delete this user?')) return;
+    fetch(`/users/${id}`, { method:'DELETE', headers:{'X-User-Token':token}})
+    .then(res=>{ if(res.ok) loadUsers(); else alert('Failed to delete'); });
+}
+
+loadUsers();
+</script>
+</body>
+</html>
